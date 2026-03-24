@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trigonometry Dashboard</title>
+  
+  <!-- Tailwind CSS for styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- React and ReactDOM -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  
+  <!-- Babel for parsing JSX in the browser -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-slate-50">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // --- Inline Icons to replace lucide-react ---
+    const BookOpenIcon = ({ size, className }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+    );
+    const UserIcon = ({ className }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    );
+    const AlertCircleIcon = ({ className }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    );
+    const GraduationCapIcon = ({ size, className }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+    );
+    const ChevronLeftIcon = ({ className }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m15 18-6-6 6-6"/></svg>
+    );
+
+    /**
+     * CONFIGURATION
+     * Replace these URLs with your published Google Sheet CSV links.
+     */
+    const STUDENTS_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vS3a4HL8mS_SsXh9h7TlaRMF87EL_grU4YeEOLXhZD2T_8uw0rKQOrB0JGZyxQYkoBXspZ0AK9YKfQH/pub?gid=1449330050&single=true&output=csv";
+    const STATUS_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vS3a4HL8mS_SsXh9h7TlaRMF87EL_grU4YeEOLXhZD2T_8uw0rKQOrB0JGZyxQYkoBXspZ0AK9YKfQH/pub?gid=1729061424&single=true&output=csv";
+
+    // --- Mock Data ---
+    const MOCK_STUDENTS = [
+      ["90", "First Name", "Complete Name", "12597481", "cayden_abao@dlsu.edu.ph"],
+      ["90", "Juan Carlos", "Walde, Juan", "12345678", "juan_carlos_walde@dlsu.edu.ph"]
+    ];
+
+    const MOCK_STATUS = [
+      (function() {
+        let row = new Array(55).fill("");
+        row[0] = "cayden_abao@dlsu.edu.ph";
+        row[12] = "15.00";
+        row[13] = "18.00";
+        row[36] = "85.50";
+        row[44] = "42.00";
+        row[47] = "88.00";
+        row[48] = "92.00";
+        row[52] = "90.50";
+        row[53] = "89.20";
+        return row;
+      })(),
+      (function() {
+        let row = new Array(55).fill("");
+        row[0] = "juan_carlos_walde@dlsu.edu.ph";
+        row[12] = "15.00";
+        row[13] = "20.00";
+        row[36] = "92.31";
+        row[44] = "45.00";
+        row[47] = "90.00";
+        row[48] = "100.00";
+        row[52] = "95.00";
+        row[53] = "94.50";
+        return row;
+      })()
+    ];
+
+    const App = () => {
+      const [studentId, setStudentId] = useState('');
+      const [loading, setLoading] = useState(false);
+      const [error, setError] = useState(null);
+      
+      const [studentsData, setStudentsData] = useState(MOCK_STUDENTS);
+      const [statusData, setStatusData] = useState(MOCK_STATUS);
+      
+      const [currentStudentStatus, setCurrentStudentStatus] = useState(null);
+      const [view, setView] = useState('login');
+
+      useEffect(() => {
+        const fetchRealData = async () => {
+          if (STUDENTS_CSV_URL.includes("YOUR_") || STATUS_CSV_URL.includes("YOUR_")) return;
+          
+          setLoading(true);
+          try {
+            const [studentsRes, statusRes] = await Promise.all([
+              fetch(STUDENTS_CSV_URL),
+              fetch(STATUS_CSV_URL)
+            ]);
+            
+            if (studentsRes.ok && statusRes.ok) {
+              const studentsText = await studentsRes.text();
+              const statusText = await statusRes.text();
+              setStudentsData(parseCSV(studentsText));
+              setStatusData(parseCSV(statusText));
+            }
+          } catch (err) {
+            console.error("Error fetching live data, falling back to mock data.", err);
+          } finally {
+            setLoading(false);
+          }
+        };
+        fetchRealData();
+      }, []);
+
+      const parseCSV = (text) => {
+        const lines = text.split('\n');
+        return lines.map(line => line.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/));
+      };
+
+      const handleLogin = (e) => {
+        e.preventDefault();
+        if (!studentId.trim()) return;
+
+        const studentInfo = studentsData.find(row => row[3]?.toString().trim() === studentId.trim());
+
+        if (!studentInfo) {
+          setError('Student ID not found. Please try again.');
+          return;
+        }
+
+        const studentEmail = studentInfo[4]?.toString().trim();
+        const academicStatus = statusData.find(row => row[0]?.toString().trim() === studentEmail);
+
+        if (academicStatus) {
+          setCurrentStudentStatus(academicStatus);
+          setView('dashboard');
+          setError(null);
+        } else {
+          setError('Academic records not found for this student.');
+        }
+      };
+
+      const handleLogout = () => {
+        setView('login');
+        setStudentId('');
+        setCurrentStudentStatus(null);
+      };
+
+      const getCol = (index) => {
+        if (!currentStudentStatus) return "-";
+        const val = currentStudentStatus[index];
+        return (val !== undefined && val !== "") ? val : "-";
+      };
+
+      if (view === 'login') {
+        return (
+          <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
+            <div className="sm:mx-auto sm:w-full sm:max-w-md">
+              <div className="flex justify-center text-blue-600">
+                <BookOpenIcon size={48} />
+              </div>
+              <h2 className="mt-6 text-center text-3xl font-extrabold text-slate-900">
+                Trigonometry Portal
+              </h2>
+              <p className="mt-2 text-center text-sm text-slate-600">
+                Enter your Student ID to view your academic status
+              </p>
+            </div>
+
+            <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
+              <div className="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10 border border-slate-200">
+                <form onSubmit={handleLogin} className="space-y-6">
+                  <div>
+                    <label htmlFor="studentId" className="block text-sm font-medium text-slate-700">
+                      Student ID Number
+                    </label>
+                    <div className="mt-1 relative rounded-md shadow-sm">
+                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <UserIcon className="h-5 w-5 text-slate-400" />
+                      </div>
+                      <input
+                        id="studentId"
+                        type="text"
+                        required
+                        value={studentId}
+                        onChange={(e) => setStudentId(e.target.value)}
+                        className="focus:ring-blue-500 focus:border-blue-500 block w-full pl-10 sm:text-sm border-slate-300 rounded-md py-3 border"
+                        placeholder="e.g. 12597481"
+                      />
+                    </div>
+                  </div>
+
+                  {error && (
+                    <div className="rounded-md bg-red-50 p-4">
+                      <div className="flex">
+                        <AlertCircleIcon className="h-5 w-5 text-red-400" />
+                        <div className="ml-3">
+                          <h3 className="text-sm font-medium text-red-800">{error}</h3>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 transition-colors"
+                  >
+                    {loading ? 'Accessing Data...' : 'View Dashboard'}
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      const rawProgressBarValue = getCol(53);
+      let numericProgress = parseFloat(rawProgressBarValue);
+      if (isNaN(numericProgress)) numericProgress = 0;
+      const visualProgress = Math.min(Math.max(numericProgress, 0), 100);
+
+      return (
+        <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-4xl mx-auto space-y-6">
+            
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col sm:flex-row justify-between items-center gap-4">
+              <div className="flex items-center space-x-4">
+                <div className="bg-blue-100 p-3 rounded-full text-blue-600">
+                  <GraduationCapIcon size={28} />
+                </div>
+                <div>
+                  <h1 className="text-2xl font-bold text-slate-900">Academic Status</h1>
+                  <p className="text-slate-500">Trigonometry Performance Dashboard</p>
+                </div>
+              </div>
+              <div className="text-right">
+                <p className="text-sm font-medium text-slate-500">Logged in as</p>
+                <p className="font-semibold text-slate-900" style={{wordBreak: 'break-all'}}>{getCol(0)}</p>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-slate-200 text-sm sm:text-base">
+                  <thead className="bg-slate-50">
+                    <tr>
+                      <th scope="col" className="px-6 py-4 text-left font-semibold text-slate-700 uppercase tracking-wider">Description</th>
+                      <th scope="col" className="px-6 py-4 text-center font-semibold text-slate-700 uppercase tracking-wider">Weight</th>
+                      <th scope="col" className="px-6 py-4 text-center font-semibold text-slate-700 uppercase tracking-wider">Raw Score</th>
+                      <th scope="col" className="px-6 py-4 text-center font-semibold text-slate-700 uppercase tracking-wider">Transmuted Score</th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-slate-200">
+                    <tr className="hover:bg-slate-50 transition-colors">
+                      <td className="px-6 py-4 whitespace-nowrap font-medium text-slate-900">Quiz 1</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center text-slate-600">15%</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center text-slate-900 font-semibold">{getCol(12)}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center text-slate-900 font-semibold">{getCol(47)}</td>
+                    </tr>
+                    <tr className="hover:bg-slate-50 transition-colors">
+                      <td className="px-6 py-4 whitespace-nowrap font-medium text-slate-900">Quiz 2</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center text-slate-600">15%</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center text-slate-900 font-semibold">{getCol(13)}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center text-slate-900 font-semibold">{getCol(48)}</td>
+                    </tr>
+                    <tr className="hover:bg-slate-50 transition-colors">
+                      <td className="px-6 py-4 whitespace-nowrap font-medium text-slate-900">Practice Sets</td>
+                      <td rowSpan={2} className="px-6 py-4 text-center align-middle bg-blue-50/30 text-slate-600 font-semibold border-b border-slate-200">25%</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center text-slate-900 font-semibold">{getCol(36)}</td>
+                      <td rowSpan={2} className="px-6 py-4 text-center align-middle bg-blue-50/30 text-blue-700 font-bold border-b border-slate-200 text-lg">{getCol(52)}</td>
+                    </tr>
+                    <tr className="hover:bg-slate-50 transition-colors">
+                      <td className="px-6 py-4 whitespace-nowrap font-medium text-slate-900">Missions and Activities</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center text-slate-900 font-semibold">{getCol(44)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              
+              <div className="bg-slate-50 p-6 border-t border-slate-200">
+                <div className="flex justify-between items-end mb-2">
+                  <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-wider">Overall Status (Road to FG)</h3>
+                  <span className="text-2xl font-bold text-blue-600">{rawProgressBarValue} <span className="text-sm text-slate-500">/ 100</span></span>
+                </div>
+                <div className="w-full bg-slate-200 rounded-full h-4 overflow-hidden">
+                  <div 
+                    className={`h-full rounded-full transition-all duration-1000 ease-out ${numericProgress >= 75 ? 'bg-green-500' : numericProgress >= 50 ? 'bg-yellow-400' : 'bg-red-500'}`}
+                    style={{ width: `${visualProgress}%` }}
+                  ></div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-center mt-8">
+              <button
+                onClick={handleLogout}
+                className="flex items-center px-6 py-3 bg-white border border-slate-300 rounded-lg shadow-sm text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+              >
+                <ChevronLeftIcon className="mr-2 h-5 w-5 text-slate-500" />
+                Back to Home Page
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
